@@ -1,6 +1,7 @@
 package io.pingui.ui;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.pingui.dns.DnsResolver;
@@ -47,30 +48,32 @@ class PingColorTest {
         IpMetadataRuntime.get().resolve("192.168.0.1");
         IpMetadataRuntime.get().resolve("8.8.8.8");
         HopNode node = new HopNode(3, "192.168.0.1", 12.0, false);
-        assertEquals("Hop 3\n192.168.0.1\nLAN\n12 ms", PingColor.nodeLabel(node, ip -> 12.0));
+        assertEquals("Hop 3 · 12 ms\n192.168.0.1\nLAN", PingColor.nodeLabel(node, ip -> 12.0));
         assertEquals(
-                "Hop 4\n8.8.8.8\nUS · AS15169 Google\n5 ms",
+                "Hop 4 · 5 ms\n8.8.8.8\nUS · AS15169",
                 PingColor.nodeLabel(new HopNode(4, "8.8.8.8", 5.0, false), ip -> 5.0));
-        assertEquals("Hop 2\n*", PingColor.nodeLabel(new HopNode(2, "*", null, true), ip -> null));
+        assertEquals("Hop 2 · *", PingColor.nodeLabel(new HopNode(2, "*", null, true), ip -> null));
     }
 
     @Test
-    void nodeLabelIncludesHopStats() {
+    void nodeLabelIncludesLossSuffixNotJitter() {
         IpMetadataRuntime.get().resolve("8.8.8.8");
         HopStatsSummary summary = new HopStatsSummary(3.0, 10.0);
         HopNode node = new HopNode(3, "8.8.8.8", 12.0, false);
         String label = PingColor.nodeLabel(node, ip -> 12.0, hop -> hop == 3 ? summary : null);
-        assertTrue(label.contains("j:3"));
-        assertTrue(label.contains("loss:10%"));
-        assertTrue(label.contains("US · AS15169 Google"));
+        assertTrue(label.startsWith("Hop 3 · 12 ms · L10%"));
+        assertFalse(label.contains("j:3"));
+        assertTrue(label.contains("US · AS15169"));
+        assertFalse(label.contains("Google"));
     }
 
     @Test
-    void nodeLabelIncludesCachedRdns() {
+    void nodeLabelOmitsRdnsFromTile() {
         IpMetadataRuntime.get().resolve("8.8.8.8");
         DnsResolver.putCache("8.8.8.8", "dns.google");
         String label = PingColor.nodeLabel(new HopNode(4, "8.8.8.8", 5.0, false), ip -> 5.0);
-        assertEquals("Hop 4\n8.8.8.8\ndns.google\nUS · AS15169 Google\n5 ms", label);
+        assertEquals("Hop 4 · 5 ms\n8.8.8.8\nUS · AS15169", label);
+        assertFalse(label.contains("dns.google"));
     }
 
     @Test
@@ -86,7 +89,7 @@ class PingColorTest {
         IpMetadataRuntime.install(IpMetadataService.overridesOnly(overrides));
         IpMetadataRuntime.get().resolve("8.8.8.8");
         String label = PingColor.nodeLabel(new HopNode(1, "8.8.8.8", 1.0, false), ip -> 1.0);
-        assertEquals("Hop 1\n8.8.8.8\nUA · AS64512 Lab\n1 ms", label);
+        assertEquals("Hop 1 · 1 ms\n8.8.8.8\nUA · AS64512", label);
         IpMetadata meta = IpMetadataRuntime.get().cached("8.8.8.8");
         assertEquals(IpMetadataSource.OVERRIDE, meta.source());
     }

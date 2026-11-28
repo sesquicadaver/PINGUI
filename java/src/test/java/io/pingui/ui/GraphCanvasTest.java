@@ -470,6 +470,16 @@ class GraphCanvasTest {
         assertTrue(pulse.await(5, TimeUnit.SECONDS), "coalesced FX pulse timed out");
     }
 
+    @Test
+    void ellipsizeKeepsShortTextAndTruncatesLong() {
+        javafx.scene.text.Font font = javafx.scene.text.Font.font("Monospace", 10);
+        assertEquals("short", GraphCanvas.ellipsize("short", 200, font));
+        String truncated = GraphCanvas.ellipsize("AS15169 Google LLC Mountain View", 60, font);
+        assertTrue(truncated.endsWith("…"));
+        assertTrue(truncated.length() < "AS15169 Google LLC Mountain View".length());
+        assertEquals("", GraphCanvas.ellipsize("x", 0, font));
+    }
+
     private static List<HopNode> sampleRoute() {
         return List.of(new HopNode(1, "8.8.8.8", 12.0, false));
     }
