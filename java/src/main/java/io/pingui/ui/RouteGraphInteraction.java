@@ -1,5 +1,6 @@
 package io.pingui.ui;
 
+import io.pingui.dns.DnsResolver;
 import io.pingui.ui.RouteGraphLayout.GraphNode;
 import io.pingui.ui.RouteGraphLayout.GraphScene;
 import java.util.Optional;
@@ -91,6 +92,10 @@ public final class RouteGraphInteraction {
         String body = node.label() != null ? node.label() : "";
         StringBuilder tip = new StringBuilder(body);
         if (node.hopIp() != null && !node.hopIp().isBlank()) {
+            String rdns = DnsResolver.cachedHostname(node.hopIp());
+            if (rdns != null && !rdns.isBlank()) {
+                tip.append("\n").append(rdns);
+            }
             var meta = HopGeoLabels.cachedOrOffer(node.hopIp());
             String details = HopGeoLabels.details(meta);
             if (!details.isEmpty()) {

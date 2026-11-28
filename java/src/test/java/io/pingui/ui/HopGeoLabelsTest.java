@@ -67,4 +67,11 @@ class HopGeoLabelsTest {
         assertEquals("", HopGeoLabels.formatStrip(List.of()));
         assertEquals("", HopGeoLabels.formatStrip(List.of(new HopNode(1, "*", null, true))));
     }
+
+    @Test
+    void compactLineOmitsOrganization() {
+        IpMetadataRuntime.get().resolve("8.8.8.8");
+        IpMetadata meta = IpMetadataRuntime.get().cached("8.8.8.8");
+        assertEquals("US · AS15169", HopGeoLabels.compactLine("8.8.8.8", meta));
+    }
 }

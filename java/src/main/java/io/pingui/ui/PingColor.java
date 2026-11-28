@@ -1,6 +1,5 @@
 package io.pingui.ui;
 
-import io.pingui.dns.DnsResolver;
 import io.pingui.geoip.IpMetadata;
 import io.pingui.model.Models;
 import io.pingui.model.Models.HopNode;
@@ -40,57 +39,55 @@ public final class PingColor {
         return nodeLabel(node, avgPingFn, hop -> null);
     }
 
+    /**
+     * Compact graph-tile label (max ~3 lines). rDNS / ASN org / full stats stay in tooltip /
+     * inspector.
+     *
+     * <pre>
+     * Hop 11 · 22 ms
+     * 8.8.8.8
+     * US · AS15169
+     * </pre>
+     */
     public static String nodeLabel(
             HopNode node, Function<String, Double> avgPingFn, Function<Integer, HopStatsSummary> hopStatsFn) {
         if (node.timeout() || Models.TIMEOUT_IP.equals(node.ip())) {
-            String statsLine = statsLine(node.hop(), hopStatsFn);
-            if (!statsLine.isEmpty()) {
-                return "Hop " + node.hop() + "\n*" + statsLine;
-            }
-            return "Hop " + node.hop() + "\n*";
+            return "Hop " + node.hop() + " · *" + lossSuffix(node.hop(), hopStatsFn);
         }
-        String rdnsLine = DnsResolver.labelLine(node.ip());
+        String status = "Hop " + node.hop() + " · " + rttToken(node, avgPingFn) + lossSuffix(node.hop(), hopStatsFn);
+        String displayIp = HopDisplay.formatHopIp(node.ip());
         IpMetadata meta = HopGeoLabels.cachedOrOffer(node.ip());
         String geoCompact = HopGeoLabels.compactLine(node.ip(), meta);
-        String geoLine = geoCompact.isEmpty() ? "" : "\n" + geoCompact;
-        String metaLines = rdnsLine + geoLine;
-        String statsLine = statsLine(node.hop(), hopStatsFn);
-        String displayIp = HopDisplay.formatHopIp(node.ip());
-        Double avg = avgPingFn.apply(node.ip());
-        if (avg != null) {
-            return "Hop " + node.hop() + "\n" + displayIp + metaLines + "\n" + avg.intValue() + " ms" + statsLine;
+        if (geoCompact.isEmpty()) {
+            return status + "\n" + displayIp;
         }
-        if (node.pingMs() != null) {
-            return "Hop " + node.hop() + "\n" + displayIp + metaLines + "\n"
-                    + node.pingMs().intValue() + " ms" + statsLine;
-        }
-        if (!metaLines.isEmpty() || !statsLine.isEmpty()) {
-            return "Hop " + node.hop() + "\n" + displayIp + metaLines + statsLine;
-        }
-        return "Hop " + node.hop() + "\n" + displayIp;
+        return status + "\n" + displayIp + "\n" + geoCompact;
     }
 
-    private static String statsLine(int hop, Function<Integer, HopStatsSummary> hopStatsFn) {
+    private static String rttToken(HopNode node, Function<String, Double> avgPingFn) {
+        Double avg = avgPingFn.apply(node.ip());
+        if (avg != null) {
+            return avg.intValue() + " ms";
+        }
+        if (node.pingMs() != null) {
+            return node.pingMs().intValue() + " ms";
+        }
+        return "—";
+    }
+
+    /** Short loss marker for the status line; jitter stays in tooltip. */
+    private static String lossSuffix(int hop, Function<Integer, HopStatsSummary> hopStatsFn) {
         if (hopStatsFn == null) {
             return "";
         }
         HopStatsSummary summary = hopStatsFn.apply(hop);
-        if (summary == null) {
+        if (summary == null || summary.lossPct() == null) {
             return "";
         }
-        StringBuilder builder = new StringBuilder("\n");
-        if (summary.jitterMs() != null) {
-            builder.append("j:").append(summary.jitterMs().intValue());
+        int loss = summary.lossPct().intValue();
+        if (loss <= 0) {
+            return "";
         }
-        if (summary.jitterMs() != null) {
-            builder.append(' ');
-        }
-        builder.append("loss:");
-        if (summary.lossPct() != null) {
-            builder.append(summary.lossPct().intValue()).append('%');
-        } else {
-            builder.append("n/a");
-        }
-        return builder.toString();
+        return " · L" + loss + "%";
     }
 }

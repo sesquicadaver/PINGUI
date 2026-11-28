@@ -49,11 +49,13 @@ public final class HopGeoLabels {
     }
 
     /**
-     * Compact enrichment line for node labels, e.g. {@code US · AS15169 Google} or {@code LAN}.
+     * Compact enrichment line for graph tiles, e.g. {@code US · AS15169} or {@code LAN}.
+     *
+     * <p>Organization name is omitted here (full ASN/org stays in {@link #details}).
      */
     public static String compactLine(String ip, IpMetadata meta) {
         String country = countryCode(ip, meta);
-        String asn = asnLabel(meta);
+        String asn = asnCompact(meta);
         if (country != null && asn != null) {
             return country + " · " + asn;
         }
@@ -160,14 +162,12 @@ public final class HopGeoLabels {
         return null;
     }
 
-    private static String asnLabel(IpMetadata meta) {
+    /** Tile-safe ASN token without organization ({@code AS15169}). */
+    private static String asnCompact(IpMetadata meta) {
         if (meta == null || meta.asn() == null) {
             return null;
         }
-        if (meta.organization() == null || meta.organization().isBlank()) {
-            return "AS" + meta.asn();
-        }
-        return "AS" + meta.asn() + " " + meta.organization();
+        return "AS" + meta.asn();
     }
 
     private static Integer asnNumber(IpMetadata meta) {

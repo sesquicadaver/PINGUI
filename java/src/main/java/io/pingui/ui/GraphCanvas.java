@@ -24,6 +24,7 @@ import javafx.scene.input.ScrollEvent;
 import javafx.scene.layout.Region;
 import javafx.scene.paint.Color;
 import javafx.scene.text.Font;
+import javafx.scene.text.Text;
 import javafx.stage.Window;
 
 /**
@@ -44,6 +45,8 @@ public final class GraphCanvas extends Region {
     private static final double TEXT_PAD = 6.0;
     private static final double DRAG_THRESHOLD_PX = 4.0;
     private static final Font LABEL_FONT = Font.font("Monospace", 10);
+    private static final Text TEXT_MEASURER = new Text();
+    private static final String ELLIPSIS = "…";
     // Paint colors from UiPalette (sync with pingui.css — Canvas cannot read CSS vars).
     private static final Color COLOR_BG = UiPalette.BG;
     private static final Color COLOR_NODE_STROKE = UiPalette.STROKE;
@@ -441,9 +444,50 @@ public final class GraphCanvas extends Region {
         double lineHeight = LABEL_FONT.getSize() + 2;
         double textBlockH = lines.length * lineHeight;
         double textY = top + (boxH - textBlockH) / 2 + lineHeight * 0.75;
+        double maxTextWidth = Math.max(0, boxW - 2 * TEXT_PAD);
+        gc.save();
+        gc.beginPath();
+        gc.rect(left, top, boxW, boxH);
+        gc.closePath();
+        gc.clip();
         for (String line : lines) {
-            gc.fillText(line, left + TEXT_PAD, textY);
+            gc.fillText(ellipsize(line, maxTextWidth, LABEL_FONT), left + TEXT_PAD, textY);
             textY += lineHeight;
+        }
+        gc.restore();
+    }
+
+    /** Package-visible for tests — truncate with ellipsis to fit {@code maxWidth}. */
+    static String ellipsize(String text, double maxWidth, Font font) {
+        if (text == null || text.isEmpty() || maxWidth <= 0) {
+            return "";
+        }
+        synchronized (TEXT_MEASURER) {
+            TEXT_MEASURER.setFont(font);
+            TEXT_MEASURER.setText(text);
+            if (TEXT_MEASURER.getLayoutBounds().getWidth() <= maxWidth) {
+                return text;
+            }
+            TEXT_MEASURER.setText(ELLIPSIS);
+            double ellipsisWidth = TEXT_MEASURER.getLayoutBounds().getWidth();
+            if (ellipsisWidth >= maxWidth) {
+                return ELLIPSIS;
+            }
+            int low = 0;
+            int high = text.length();
+            String best = ELLIPSIS;
+            while (low <= high) {
+                int mid = (low + high) >>> 1;
+                String candidate = text.substring(0, mid) + ELLIPSIS;
+                TEXT_MEASURER.setText(candidate);
+                if (TEXT_MEASURER.getLayoutBounds().getWidth() <= maxWidth) {
+                    best = candidate;
+                    low = mid + 1;
+                } else {
+                    high = mid - 1;
+                }
+            }
+            return best;
         }
     }
 
